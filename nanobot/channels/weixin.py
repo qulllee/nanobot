@@ -329,6 +329,7 @@ class WeixinChannel(BaseChannel):
 
     @staticmethod
     def _print_qr_code(url: str) -> None:
+        print(f"\n🔗 Login URL: {url}\n")
         try:
             import qrcode as qr_lib
 
@@ -338,7 +339,6 @@ class WeixinChannel(BaseChannel):
             qr.print_ascii(invert=True)
         except ImportError:
             logger.info("QR code URL (install 'qrcode' for terminal display): {}", url)
-            print(f"\nLogin URL: {url}\n")
 
     # ------------------------------------------------------------------
     # Channel lifecycle

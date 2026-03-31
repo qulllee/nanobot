@@ -95,7 +95,7 @@ class MemoryStore:
         with open(self.history_file, "a", encoding="utf-8") as f:
             f.write(entry.rstrip() + "\n\n")
 
-    def get_memory_context(self) -> str:
+    def get_memory_context(self, query: str = "") -> str:
         long_term = self.read_long_term()
         return f"## Long-term Memory\n{long_term}" if long_term else ""
 
@@ -236,8 +236,9 @@ class MemoryConsolidator:
         build_messages: Callable[..., list[dict[str, Any]]],
         get_tool_definitions: Callable[[], list[dict[str, Any]]],
         max_completion_tokens: int = 4096,
+        store: MemoryStore | None = None,
     ):
-        self.store = MemoryStore(workspace)
+        self.store = store or MemoryStore(workspace)
         self.provider = provider
         self.model = model
         self.sessions = sessions

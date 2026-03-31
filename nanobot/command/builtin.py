@@ -90,6 +90,7 @@ async def cmd_help(ctx: CommandContext) -> OutboundMessage:
         "/stop — Stop the current task",
         "/restart — Restart the bot",
         "/status — Show bot status",
+        "/memory — Manage long-term memories (search/list/update/delete)",
         "/help — Show available commands",
     ]
     return OutboundMessage(
@@ -108,3 +109,96 @@ def register_builtin_commands(router: CommandRouter) -> None:
     router.exact("/new", cmd_new)
     router.exact("/status", cmd_status)
     router.exact("/help", cmd_help)
+    router.exact("/memory", cmd_memory)
+    router.prefix("/memory ", cmd_memory)
+
+
+# ---------------------------------------------------------------------------
+# /memory — CRUD operations for long-term memory
+# ---------------------------------------------------------------------------
+
+_MEMORY_HELP = (
+    "🧠 /memory commands:\n"
+    "/memory list — List all memories\n"
+    "/memory search <query> — Semantic search\n"
+    "/memory update <id> <content> — Update a memory\n"
+    "/memory delete <id> — Delete a memory"
+)
+
+_UNSUPPORTED_MSG = (
+    "Current memory backend (local) does not support this operation.\n"
+    'Switch to Mem0 by setting "memory.backend": "mem0" in config.json.'
+)
+
+
+def _format_memory_list(memories: list[dict]) -> str:
+    """Format a list of memory dicts into readable text."""
+    if not memories:
+        return "No memories found."
+    lines: list[str] = []
+    for i, m in enumerate(memories, 1):
+        mid = m.get("id", "?")
+        text = m.get("memory", "")
+        short_id = mid[:8] if isinstance(mid, str) and len(mid) > 8 else mid
+        lines.append(f"{i}. [{short_id}] {text}")
+    return "\n".join(lines)
+
+
+async def cmd_memory(ctx: CommandContext) -> OutboundMessage:
+    """Handle /memory sub-commands: list, search, update, delete."""
+    msg = ctx.msg
+    backend = ctx.loop.context.memory
+    args = ctx.args.strip()
+
+    def _reply(content: str) -> OutboundMessage:
+        return OutboundMessage(
+            channel=msg.channel, chat_id=msg.chat_id,
+            content=content, metadata={"render_as": "text"},
+        )
+
+    # No args or "help" → show usage
+    if not args or args == "help":
+        return _reply(_MEMORY_HELP)
+
+    parts = args.split(None, 1)
+    sub = parts[0]
+    rest = parts[1] if len(parts) > 1 else ""
+
+    # --- list ---
+    if sub == "list":
+        if not hasattr(backend, "list_memories"):
+            return _reply(_UNSUPPORTED_MSG)
+        memories = backend.list_memories(limit=20)
+        return _reply(f"🧠 Memories ({len(memories)}):\n{_format_memory_list(memories)}")
+
+    # --- search ---
+    if sub == "search":
+        if not rest:
+            return _reply("Usage: /memory search <query>")
+        if not hasattr(backend, "search_memories"):
+            return _reply(_UNSUPPORTED_MSG)
+        memories = backend.search_memories(query=rest, limit=10)
+        return _reply(f"🔍 Results for \"{rest}\":\n{_format_memory_list(memories)}")
+
+    # --- update ---
+    if sub == "update":
+        update_parts = rest.split(None, 1)
+        if len(update_parts) < 2:
+            return _reply("Usage: /memory update <id> <new content>")
+        if not hasattr(backend, "update_memory"):
+            return _reply(_UNSUPPORTED_MSG)
+        memory_id, content = update_parts
+        ok = backend.update_memory(memory_id=memory_id, content=content)
+        return _reply(f"✅ Memory {memory_id[:8]} updated." if ok else f"❌ Failed to update memory {memory_id[:8]}.")
+
+    # --- delete ---
+    if sub == "delete":
+        if not rest:
+            return _reply("Usage: /memory delete <id>")
+        if not hasattr(backend, "delete_memory"):
+            return _reply(_UNSUPPORTED_MSG)
+        memory_id = rest.split()[0]
+        ok = backend.delete_memory(memory_id=memory_id)
+        return _reply(f"🗑️ Memory {memory_id[:8]} deleted." if ok else f"❌ Failed to delete memory {memory_id[:8]}.")
+
+    return _reply(f"Unknown sub-command: {sub}\n\n{_MEMORY_HELP}")

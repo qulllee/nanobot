@@ -141,6 +141,14 @@ class MCPServerConfig(Base):
     tool_timeout: int = 30  # seconds before a tool call is cancelled
     enabled_tools: list[str] = Field(default_factory=lambda: ["*"])  # Only register these tools; accepts raw MCP names or wrapped mcp_<server>_<tool> names; ["*"] = all tools; [] = no tools
 
+class MemoryConfig(Base):
+    """Memory backend configuration."""
+
+    backend: str = "local"  # "local" (Markdown files) | "mem0"
+    user_id: str = "default"  # User identifier for multi-user backends
+    mem0: dict | None = None  # Mem0-specific config (llm, embedder, vector_store, …)
+
+
 class ToolsConfig(Base):
     """Tools configuration."""
 
@@ -158,6 +166,7 @@ class Config(BaseSettings):
     providers: ProvidersConfig = Field(default_factory=ProvidersConfig)
     gateway: GatewayConfig = Field(default_factory=GatewayConfig)
     tools: ToolsConfig = Field(default_factory=ToolsConfig)
+    memory: MemoryConfig = Field(default_factory=MemoryConfig)
 
     @property
     def workspace_path(self) -> Path:
