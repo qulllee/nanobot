@@ -12,6 +12,25 @@ if TYPE_CHECKING:
     from nanobot.config.schema import MemoryConfig
 
 
+def _check_psycopg() -> None:
+    """Fail fast with a clear message if no PostgreSQL driver is installed."""
+    try:
+        import psycopg  # noqa: F401
+        return
+    except ImportError:
+        pass
+    try:
+        import psycopg2  # noqa: F401
+        return
+    except ImportError:
+        pass
+    raise ImportError(
+        "pgvector vector_store requires a PostgreSQL driver.\n"
+        "Install with: uv sync --extra mem0  (includes psycopg)\n"
+        "Or manually:  uv pip install 'psycopg[pool]'"
+    )
+
+
 def create_memory_backend(config: MemoryConfig, workspace: Path) -> MemoryBackend:
     """Create a memory backend based on the configuration.
 
@@ -21,6 +40,11 @@ def create_memory_backend(config: MemoryConfig, workspace: Path) -> MemoryBacken
     backend = config.backend
 
     if backend == "mem0":
+        # Pre-check: pgvector requires a PostgreSQL driver
+        vector_provider = (config.mem0 or {}).get("vector_store", {}).get("provider")
+        if vector_provider == "pgvector":
+            _check_psycopg()
+
         from nanobot.agent.memory_mem0 import Mem0Backend
 
         logger.info("Using Mem0 memory backend (user_id={})", config.user_id)
